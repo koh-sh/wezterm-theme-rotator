@@ -1,6 +1,6 @@
 # WezTerm Theme Rotator
 
-A plugin for WezTerm that allows you to easily switch between all built-in themes using keyboard shortcuts.
+A plugin for WezTerm that allows you to easily switch between built-in themes using keyboard shortcuts.
 
 <https://wezterm.org/config/plugins.html>
 
@@ -8,7 +8,7 @@ A plugin for WezTerm that allows you to easily switch between all built-in theme
 
 ## Features
 
-- Cycle through all built-in WezTerm themes sequentially
+- Cycle through all built-in WezTerm themes, or only dark or light themes
 - Apply random themes
 - Switch back to your default theme with a single keystroke
 - Display theme information in the status bar (theme name and index)
@@ -64,7 +64,28 @@ If no theme is set in your configuration, the first theme will be used as the st
 
 ## Random Theme Selection
 
-When you use the random theme feature (`Super+Shift+R`), the plugin randomly selects one theme from all available themes. This makes it easy to explore themes and discover new looks for your terminal.
+When you use the random theme feature (`Super+Shift+R`), the plugin randomly selects one theme from the themes allowed by `theme_mode`. This makes it easy to explore themes and discover new looks for your terminal.
+
+## Filtering Dark and Light Themes
+
+By default, the plugin rotates through all themes. Set `theme_mode` to `dark` or `light` to rotate through only themes with a matching background:
+
+```lua
+theme_rotator.apply_to_config(config, {
+  theme_mode = 'dark', -- 'all', 'dark', or 'light'
+})
+```
+
+Themes are classified using the HSL lightness of their background color. The default boundary is `0.5`: dark themes have a background lightness below it, while light themes have a background lightness equal to or above it. You can customize the boundary if desired:
+
+```lua
+theme_rotator.apply_to_config(config, {
+  theme_mode = 'dark',
+  lightness_threshold = 0.4,
+})
+```
+
+If the configured default color scheme does not match the selected mode, rotation starts at the first matching theme and the default-theme shortcut also selects that theme.
 
 ## Customizing Key Bindings (Optional)
 
@@ -76,6 +97,12 @@ local theme_rotator = wezterm.plugin.require 'https://github.com/koh-sh/wezterm-
 
 -- Plugin configuration (customize key bindings)
 theme_rotator.apply_to_config(config, {
+  -- Rotate through 'all', 'dark', or 'light' themes
+  theme_mode = 'all',
+
+  -- HSL background-lightness boundary for dark and light themes
+  lightness_threshold = 0.5,
+
   -- Customize "Next Theme" key
   next_theme_key = 'n',
   next_theme_mods = 'SUPER|SHIFT',
