@@ -19,13 +19,23 @@ local state = {
 -- Core Functions
 -----------------------------------------------------------
 
--- Build a sorted list of all available color schemes
-local function build_theme_list()
+-- Build a sorted list of color schemes matching the selected mode
+local function build_theme_list(theme_mode, lightness_threshold)
     local schemes = wezterm.color.get_builtin_schemes()
     local themes = {}
 
-    for name, _ in pairs(schemes) do
-        table.insert(themes, name)
+    for name, scheme in pairs(schemes) do
+        local include_theme = theme_mode == 'all'
+
+        if not include_theme then
+            local _, _, lightness = wezterm.color.parse(scheme.background):hsla()
+            include_theme = (theme_mode == 'dark' and lightness < lightness_threshold)
+                or (theme_mode == 'light' and lightness >= lightness_threshold)
+        end
+
+        if include_theme then
+            table.insert(themes, name)
+        end
     end
 
     table.sort(themes)
@@ -47,7 +57,9 @@ local function apply_theme(window, new_index, operation_name)
     state.current_index = new_index
     local theme_name = state.themes[state.current_index]
 
-    window:set_config_overrides({ color_scheme = theme_name })
+    local overrides = window:get_config_overrides() or {}
+    overrides.color_scheme = theme_name
+    window:set_config_overrides(overrides)
     window:toast_notification('WezTerm Theme', operation_name .. ': ' .. theme_name, nil, 4000)
 end
 
@@ -72,6 +84,11 @@ end
 
 -- Switch to a random theme
 local function random_theme(window)
+    if #state.themes == 1 then
+        apply_theme(window, 1, 'Random theme')
+        return
+    end
+
     -- Set random seed with integer value
     math.randomseed(os.time())
 
@@ -159,9 +176,22 @@ local function setup_key_bindings(options)
 end
 
 -- Initialize theme state based on config
-local function initialize_theme_state(config)
+local function initialize_theme_state(config, options)
     -- Build theme list
-    state.themes = build_theme_list()
+    local theme_mode = options.theme_mode or 'all'
+    local lightness_threshold = options.lightness_threshold or 0.5
+
+    assert(
+        theme_mode == 'all' or theme_mode == 'dark' or theme_mode == 'light',
+        "theme_mode must be 'all', 'dark', or 'light'"
+    )
+    assert(
+        type(lightness_threshold) == 'number' and lightness_threshold >= 0 and lightness_threshold <= 1,
+        'lightness_threshold must be a number between 0 and 1'
+    )
+
+    state.themes = build_theme_list(theme_mode, lightness_threshold)
+    assert(#state.themes > 0, 'theme rotator found no themes matching theme_mode')
 
     -- Save the original theme from config as default
     state.default_theme = config.color_scheme
@@ -187,7 +217,7 @@ function ThemeRotator.apply_to_config(config, options)
     options = options or {}
 
     -- Initialize theme state
-    initialize_theme_state(config)
+    initialize_theme_state(config, options)
 
     -- Setup status bar updater
     wezterm.on('update-right-status', update_status)
